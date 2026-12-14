@@ -76,3 +76,10 @@ Severity levels:
 If there are no findings, say so plainly and note anything you could not verify (for example, code you could not run or tests you could not execute).
 
 End with a short list of what you reviewed (files or commit range) so the reader knows the coverage.
+
+Then add an **Obstacles Encountered** section, even if the list is empty (write "None"). Report:
+- Setup issues or environment quirks.
+- Workarounds discovered during the review.
+- Commands that needed a special flag or configuration, with the flag or configuration used.
+- Dependencies or imports that caused problems.
+- Anything from the "Reporting obstacles" section above that applied to this review.
