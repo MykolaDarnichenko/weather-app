@@ -55,6 +55,7 @@
     padding: 10px 14px;
   }
   .results button:hover { background: #eef4fb; }
+  .results .empty { padding: 10px 14px; color: #666; }
 
   .status { text-align: center; margin-top: 20px; opacity: 0.9; }
 
@@ -263,8 +264,22 @@
     loadWeather(p.latitude, p.longitude, p.name);
   }
 
-  function showResults(list) {
+  let currentList = [];
+  let currentQuery = '';
+  let searchTimer = null;
+  let searchCtrl = null;
+  const SEARCH_DELAY = 400; // мс после последнего нажатия клавиши
+
+  function showResults(list, q) {
+    currentList = list;
+    currentQuery = q;
     resultsEl.innerHTML = '';
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Ничего не найдено';
+      resultsEl.append(empty);
+    }
     list.forEach(p => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -275,26 +290,70 @@
     resultsEl.hidden = false;
   }
 
+  // Возвращает список городов, или null, если запрос был отменён более новым
+  async function searchCities(q) {
+    if (searchCtrl) searchCtrl.abort();
+    searchCtrl = new AbortController();
+    try {
+      const r = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ru&format=json`,
+        { signal: searchCtrl.signal }
+      );
+      if (!r.ok) throw new Error('сервер ответил ' + r.status);
+      const d = await r.json();
+      return d.results || [];
+    } catch (e) {
+      if (e.name === 'AbortError') return null;
+      throw e;
+    }
+  }
+
+  // Подсказки во время ввода (с задержкой, чтобы не слать запрос на каждую букву)
+  function scheduleSearch() {
+    clearTimeout(searchTimer);
+    const q = $('query').value.trim();
+    if (q.length < 2) {
+      if (searchCtrl) searchCtrl.abort();
+      currentList = [];
+      resultsEl.hidden = true;
+      return;
+    }
+    searchTimer = setTimeout(async () => {
+      try {
+        const list = await searchCities(q);
+        if (list === null) return;
+        showResults(list, q);
+      } catch (err) {
+        setStatus('Ошибка поиска: ' + err.message);
+      }
+    }, SEARCH_DELAY);
+  }
+
+  $('query').addEventListener('input', scheduleSearch);
+
   $('searchForm').addEventListener('submit', async e => {
     e.preventDefault();
+    clearTimeout(searchTimer);
     const q = $('query').value.trim();
     if (!q) return;
 
+    // Подсказки уже показаны для этого запроса — берём первую
+    if (currentList.length && currentQuery === q) {
+      pick(currentList[0]);
+      return;
+    }
+
     setStatus('Ищем город…');
     try {
-      const d = await getJSON(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ru&format=json`
-      );
-      const list = d.results || [];
+      const list = await searchCities(q);
+      if (list === null) return;
+      setStatus('');
       if (!list.length) {
         setStatus('Город не найден');
-        return;
-      }
-      if (list.length === 1) {
+      } else if (list.length === 1) {
         pick(list[0]);
       } else {
-        setStatus('');
-        showResults(list);
+        showResults(list, q);
       }
     } catch (err) {
       setStatus('Ошибка поиска: ' + err.message);
