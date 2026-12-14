@@ -32,10 +32,15 @@ async function getJSON(url) {
 
 // ----- Погода -----
 async function loadWeather(lat, lon, name) {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) {
+    setStatus('Не удалось загрузить погоду: некорректные координаты');
+    return;
+  }
   setStatus('Загружаем погоду…');
   $('weather').hidden = true;
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}` +
       `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
       `&timezone=auto&forecast_days=7`;
@@ -58,7 +63,7 @@ function render(d, name) {
 
   $('details').innerHTML = `
     <div><span>Ощущается</span><b>${Math.round(c.apparent_temperature)}°C</b></div>
-    <div><span>Влажность</span><b>${c.relative_humidity_2m}%</b></div>
+    <div><span>Влажность</span><b>${Number(c.relative_humidity_2m)}%</b></div>
     <div><span>Ветер</span><b>${Math.round(c.wind_speed_10m)} км/ч</b></div>`;
 
   const fmt = new Intl.DateTimeFormat('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -97,9 +102,11 @@ function getPosition() {
 }
 
 async function reverseName(lat, lon) {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return DEFAULT_NAME;
   try {
     const d = await getJSON(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ru`
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=ru`
     );
     return d.city || d.locality || d.principalSubdivision || DEFAULT_NAME;
   } catch {
